@@ -1,197 +1,278 @@
 "use client"
 
-import { useState, useCallback } from "react"
+import { useState, useCallback, useEffect } from "react"
+import { useRouter } from "next/navigation"
 import { AccessibilityProvider, useAccessibility } from "@/contexts/accessibility-context"
 import { ChatListScreen } from "@/components/chat/chat-list-screen"
 import { ChatScreen } from "@/components/chat/chat-screen"
 import { SettingsScreen } from "@/components/chat/settings-screen"
+import { useSocket } from "@/hooks/use-socket"
 import type { Conversation } from "@/components/chat/chat-list-item"
 import type { Message } from "@/components/chat/chat-bubble"
-
-// Sample data with static timestamps to avoid hydration mismatch
-const sampleConversations: Conversation[] = [
-  {
-    id: "1",
-    contactName: "Sarah Johnson",
-    lastMessage: "That sounds great! Let me know when you arrive.",
-    timestamp: new Date("2026-04-10T12:55:00Z"),
-    unreadCount: 2,
-  },
-  {
-    id: "2",
-    contactName: "Mike Chen",
-    lastMessage: "The meeting has been rescheduled to 3 PM",
-    timestamp: new Date("2026-04-10T12:30:00Z"),
-    unreadCount: 0,
-  },
-  {
-    id: "3",
-    contactName: "Emma Wilson",
-    lastMessage: "Thanks for your help yesterday!",
-    timestamp: new Date("2026-04-10T11:00:00Z"),
-    unreadCount: 1,
-  },
-  {
-    id: "4",
-    contactName: "David Park",
-    lastMessage: "See you tomorrow at the coffee shop",
-    timestamp: new Date("2026-04-09T13:00:00Z"),
-    unreadCount: 0,
-  },
-  {
-    id: "5",
-    contactName: "Lisa Martinez",
-    lastMessage: "Happy birthday! Hope you have an amazing day!",
-    timestamp: new Date("2026-04-08T13:00:00Z"),
-    unreadCount: 0,
-  },
-]
-
-const sampleMessages: Record<string, Message[]> = {
-  "1": [
-    {
-      id: "m1",
-      content: "Hey! Are you free this weekend?",
-      timestamp: new Date("2026-04-10T12:00:00Z"),
-      isSent: false,
-      senderName: "Sarah Johnson",
-    },
-    {
-      id: "m2",
-      content: "Yes, I should be free Saturday afternoon. What did you have in mind?",
-      timestamp: new Date("2026-04-10T12:05:00Z"),
-      isSent: true,
-      isRead: true,
-    },
-    {
-      id: "m3",
-      content: "I was thinking we could grab lunch and maybe catch that new movie everyone is talking about.",
-      timestamp: new Date("2026-04-10T12:10:00Z"),
-      isSent: false,
-      senderName: "Sarah Johnson",
-    },
-    {
-      id: "m4",
-      content: "That sounds perfect! Which theater were you thinking?",
-      timestamp: new Date("2026-04-10T12:15:00Z"),
-      isSent: true,
-      isRead: true,
-    },
-    {
-      id: "m5",
-      content: "The one downtown has the best sound system. Let us meet at noon?",
-      timestamp: new Date("2026-04-10T12:50:00Z"),
-      isSent: false,
-      senderName: "Sarah Johnson",
-    },
-    {
-      id: "m6",
-      content: "That sounds great! Let me know when you arrive.",
-      timestamp: new Date("2026-04-10T12:55:00Z"),
-      isSent: false,
-      senderName: "Sarah Johnson",
-    },
-  ],
-  "2": [
-    {
-      id: "m1",
-      content: "Hi Mike, just checking about the meeting time",
-      timestamp: new Date("2026-04-10T12:00:00Z"),
-      isSent: true,
-      isRead: true,
-    },
-    {
-      id: "m2",
-      content: "The meeting has been rescheduled to 3 PM",
-      timestamp: new Date("2026-04-10T12:30:00Z"),
-      isSent: false,
-      senderName: "Mike Chen",
-    },
-  ],
-  "3": [
-    {
-      id: "m1",
-      content: "Thanks for your help yesterday!",
-      timestamp: new Date("2026-04-10T11:00:00Z"),
-      isSent: false,
-      senderName: "Emma Wilson",
-    },
-  ],
-}
 
 type Screen = "list" | "chat" | "settings"
 
 function VoiceBridgeApp() {
+  const router = useRouter()
   const { isBlindMode, toggleMode, announceMessage } = useAccessibility()
+  const { joinConversation, leaveConversation, sendMessage, onMessageReceived } = useSocket()
+  const [isLoggedIn, setIsLoggedIn] = useState<boolean | null>(null)
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null)
   const [currentScreen, setCurrentScreen] = useState<Screen>("list")
   const [selectedConversationId, setSelectedConversationId] = useState<string | null>(null)
-  const [messages, setMessages] = useState<Record<string, Message[]>>(sampleMessages)
+  const [conversations, setConversations] = useState<Conversation[]>([])
+  const [messages, setMessages] = useState<Record<string, Message[]>>({})
 
-  const handleSelectConversation = useCallback((id: string) => {
+  // Check authentication status and fetch conversations on mount
+  useEffect(() => {
+    const checkAuthAndFetchConversations = async () => {
+      try {
+        // Verify token with backend (cookies are sent automatically)
+        const authRes = await fetch("/api/auth/check", {
+          credentials: "include",
+        })
+
+        if (!authRes.ok) {
+          setIsLoggedIn(false)
+          router.push("/auth")
+          return
+        }
+
+        const authData = await authRes.json()
+        setIsLoggedIn(true)
+        setCurrentUserId(authData.userId)
+
+        // Fetch conversations
+        const convRes = await fetch("/api/conversations/list", {
+          credentials: "include",
+        })
+
+        if (convRes.ok) {
+          const data = await convRes.json()
+          setConversations(data.conversations || [])
+        } else {
+          console.error("Failed to fetch conversations")
+        }
+
+        // Extract user ID from auth response
+        const userRes = await fetch("/api/auth/check", {
+          credentials: "include",
+        })
+        if (userRes.ok) {
+          const userData = await userRes.json()
+          setCurrentUserId(userData.userId)
+        }
+      } catch (error) {
+        console.error("Auth check failed:", error)
+        setIsLoggedIn(false)
+        router.push("/auth")
+      }
+    }
+
+    checkAuthAndFetchConversations()
+
+    // Set up Socket.io listener for real-time conversation updates
+    const unsubscribe = onMessageReceived((receivedMessage: any) => {
+      console.log('Message received via socket on home page:', receivedMessage)
+      const convId = receivedMessage.conversationId
+      
+      // Format the received message properly
+      // Note: For home page, we don't have currentUserId readily available,
+      // so we rely on the isSent flag from the message itself or check if it's already in our sent messages
+      const formattedMessage: Message = {
+        id: receivedMessage.id,
+        content: receivedMessage.content,
+        senderName: receivedMessage.senderName || 'Unknown',
+        timestamp: receivedMessage.timestamp ? (typeof receivedMessage.timestamp === 'string' ? new Date(receivedMessage.timestamp) : receivedMessage.timestamp) : new Date(),
+        isSent: receivedMessage.isSent === true, // Only true if explicitly marked as sent
+        isRead: receivedMessage.isRead,
+      }
+      
+      setMessages((prev) => {
+        // Avoid duplicates
+        const existingMessages = prev[convId] || []
+        if (existingMessages.some((msg) => msg.id === formattedMessage.id)) {
+          return prev
+        }
+        return {
+          ...prev,
+          [convId]: [...existingMessages, formattedMessage],
+        }
+      })
+
+      // Refresh conversation list to update last message
+      const refreshConversations = async () => {
+        try {
+          const convRes = await fetch("/api/conversations/list", {
+            credentials: "include",
+          })
+          if (convRes.ok) {
+            const convData = await convRes.json()
+            setConversations(convData.conversations || [])
+          }
+        } catch (error) {
+          console.error("Failed to refresh conversations:", error)
+        }
+      }
+      refreshConversations()
+    })
+
+    return () => {
+      unsubscribe?.()
+    }
+  }, [router, onMessageReceived])
+
+  const handleSelectConversation = useCallback(async (id: string) => {
     setSelectedConversationId(id)
     setCurrentScreen("chat")
-    const conversation = sampleConversations.find((c) => c.id === id)
+    
+    // Join the conversation room for real-time updates
+    joinConversation(id)
+    
+    const conversation = conversations.find((c) => c.id === id)
     if (conversation) {
       announceMessage(`Opening chat with ${conversation.contactName}`)
     }
-  }, [announceMessage])
+
+    // Fetch messages for this conversation
+    try {
+      const res = await fetch(`/api/conversations/${id}/messages`, {
+        credentials: "include",
+      })
+
+      if (res.ok) {
+        const data = await res.json()
+        
+        // Format messages for ChatBubble component
+        const formattedMessages: Message[] = (data.messages || []).map((msg: any) => ({
+          id: msg.id || msg._id,
+          content: msg.text || msg.content,
+          senderName: msg.senderName || 'Unknown',
+          timestamp: typeof msg.createdAt === 'string' ? new Date(msg.createdAt) : msg.createdAt,
+          isSent: msg.isSent || false,
+          isRead: msg.isRead,
+        }))
+
+        setMessages((prev) => ({
+          ...prev,
+          [id]: formattedMessages,
+        }))
+      }
+    } catch (error) {
+      console.error("Failed to fetch messages:", error)
+    }
+  }, [conversations, announceMessage, joinConversation])
 
   const handleBack = useCallback(() => {
+    if (selectedConversationId) {
+      leaveConversation(selectedConversationId)
+    }
     setCurrentScreen("list")
     setSelectedConversationId(null)
     announceMessage("Returned to conversation list")
-  }, [announceMessage])
+  }, [announceMessage, selectedConversationId, leaveConversation])
 
   const handleSettings = useCallback(() => {
     setCurrentScreen("settings")
     announceMessage("Opened settings")
   }, [announceMessage])
 
-  const handleSendMessage = useCallback((content: string) => {
+  const handleAddContact = useCallback(() => {
+    router.push("/contacts/add")
+    announceMessage("Opening add contact page")
+  }, [router, announceMessage])
+
+  const handleSendMessage = useCallback(async (content: string) => {
     if (!selectedConversationId) return
 
-    const newMessage: Message = {
-      id: `new-${Date.now()}`,
-      content,
-      timestamp: new Date(),
-      isSent: true,
-      isRead: false,
+    try {
+      const res = await fetch('/api/messages/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          conversationId: selectedConversationId,
+          text: content,
+        }),
+      })
+
+      if (res.ok) {
+        const data = await res.json()
+        
+        // Add message to local state with proper formatting
+        const newMessage: Message = {
+          id: data.message.id || data.message._id,
+          content: data.message.text,
+          senderName: data.message.senderName || 'You',
+          timestamp: typeof data.message.createdAt === 'string' ? new Date(data.message.createdAt) : data.message.createdAt,
+          isSent: true,
+          isRead: false,
+        }
+
+        // Add to local messages state
+        setMessages((prev) => ({
+          ...prev,
+          [selectedConversationId]: [...(prev[selectedConversationId] || []), newMessage],
+        }))
+
+        announceMessage("Message sent")
+
+        // Emit message through Socket.io to broadcast to all clients
+        sendMessage(selectedConversationId, {
+          id: newMessage.id,
+          content: newMessage.content,
+          senderName: newMessage.senderName,
+          timestamp: newMessage.timestamp,
+          senderId: currentUserId, // Include current user ID so other clients know this was sent by this user
+          isSent: true,
+          conversationId: selectedConversationId,
+        })
+
+        // Refresh conversation list to update last message
+        const convRes = await fetch("/api/conversations/list", {
+          credentials: "include",
+        })
+        if (convRes.ok) {
+          const convData = await convRes.json()
+          setConversations(convData.conversations || [])
+        }
+      } else {
+        console.error('Failed to send message')
+      }
+    } catch (error) {
+      console.error('Error sending message:', error)
     }
-
-    setMessages((prev) => ({
-      ...prev,
-      [selectedConversationId]: [...(prev[selectedConversationId] || []), newMessage],
-    }))
-
-    announceMessage("Message sent")
-  }, [selectedConversationId, announceMessage])
-
-  const selectedConversation = sampleConversations.find(
-    (c) => c.id === selectedConversationId
-  )
+  }, [selectedConversationId, announceMessage, sendMessage])
 
   return (
     <div className="h-screen w-full max-w-md mx-auto bg-background">
-      {currentScreen === "list" && (
+      {isLoggedIn === null && (
+        <div className="flex items-center justify-center h-full">
+          <p className="text-muted-foreground">Loading...</p>
+        </div>
+      )}
+
+      {isLoggedIn && currentScreen === "list" && (
         <ChatListScreen
-          conversations={sampleConversations}
+          conversations={conversations}
           onSelectConversation={handleSelectConversation}
           onSettings={handleSettings}
+          onAddContact={handleAddContact}
           isBlindMode={isBlindMode}
         />
       )}
 
-      {currentScreen === "chat" && selectedConversation && (
+      {isLoggedIn && currentScreen === "chat" && selectedConversationId && (
         <ChatScreen
-          contactName={selectedConversation.contactName}
-          messages={messages[selectedConversationId!] || []}
+          contactName={conversations.find((c) => c.id === selectedConversationId)?.contactName || "Unknown"}
+          messages={messages[selectedConversationId] || []}
           onBack={handleBack}
           onSendMessage={handleSendMessage}
           isBlindMode={isBlindMode}
         />
       )}
 
-      {currentScreen === "settings" && (
+      {isLoggedIn && currentScreen === "settings" && (
         <SettingsScreen
           onBack={handleBack}
           isBlindMode={isBlindMode}

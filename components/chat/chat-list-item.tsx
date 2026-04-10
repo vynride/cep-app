@@ -8,7 +8,7 @@ export interface Conversation {
   id: string
   contactName: string
   lastMessage: string
-  timestamp: Date
+  timestamp: Date | string
   unreadCount?: number
   avatarUrl?: string
 }
@@ -27,21 +27,22 @@ export function ChatListItem({
   const [formattedTime, setFormattedTime] = useState("")
 
   useEffect(() => {
-    const formatTime = (date: Date) => {
+    const formatTime = (date: Date | string) => {
+      const dateObj = typeof date === 'string' ? new Date(date) : date
       const now = new Date()
-      const isToday = date.toDateString() === now.toDateString()
+      const isToday = dateObj.toDateString() === now.toDateString()
       
       if (isToday) {
-        return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+        return dateObj.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
       }
       
       const yesterday = new Date(now)
       yesterday.setDate(yesterday.getDate() - 1)
-      if (date.toDateString() === yesterday.toDateString()) {
+      if (dateObj.toDateString() === yesterday.toDateString()) {
         return "Yesterday"
       }
       
-      return date.toLocaleDateString([], { month: "short", day: "numeric" })
+      return dateObj.toLocaleDateString([], { month: "short", day: "numeric" })
     }
 
     setFormattedTime(formatTime(conversation.timestamp))
@@ -96,7 +97,7 @@ export function ChatListItem({
             {conversation.contactName}
           </h3>
           <time
-            dateTime={conversation.timestamp.toISOString()}
+            dateTime={(typeof conversation.timestamp === 'string' ? conversation.timestamp : conversation.timestamp.toISOString())}
             className={cn(
               "shrink-0 text-muted-foreground",
               isBlindMode ? "text-base" : "text-sm"

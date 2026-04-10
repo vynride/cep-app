@@ -7,7 +7,7 @@ import { useState } from "react"
 export interface Message {
   id: string
   content: string
-  timestamp: Date
+  timestamp?: Date | string
   isSent: boolean
   isRead?: boolean
   senderName?: string
@@ -34,8 +34,11 @@ export function ChatBubble({
     onReplay?.(message.id)
   }
 
-  const formatTime = (date: Date) => {
-    return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+  const formatTime = (date: Date | string | undefined) => {
+    if (!date) return ''
+    const dateObj = typeof date === 'string' ? new Date(date) : date
+    if (!(dateObj instanceof Date) || isNaN(dateObj.getTime())) return ''
+    return dateObj.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
   }
 
   const playing = isPlaying || localPlaying

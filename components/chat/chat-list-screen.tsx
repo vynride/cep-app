@@ -10,6 +10,7 @@ interface ChatListScreenProps {
   conversations: Conversation[]
   onSelectConversation: (id: string) => void
   onSettings: () => void
+  onAddContact?: () => void
   isBlindMode?: boolean
 }
 
@@ -17,6 +18,7 @@ export function ChatListScreen({
   conversations,
   onSelectConversation,
   onSettings,
+  onAddContact,
   isBlindMode = false,
 }: ChatListScreenProps) {
   const [isListening, setIsListening] = useState(false)
@@ -41,6 +43,7 @@ export function ChatListScreen({
         title="VoiceBridge"
         subtitle={`${conversations.length} conversations`}
         onSettings={onSettings}
+        onAddContact={onAddContact}
         isBlindMode={isBlindMode}
       />
 

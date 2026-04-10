@@ -1,13 +1,14 @@
 "use client"
 
 import { cn } from "@/lib/utils"
-import { ArrowLeft, Settings, User, Phone, Video } from "lucide-react"
+import { ArrowLeft, Settings, User, Phone, Video, UserPlus } from "lucide-react"
 
 interface ChatHeaderProps {
   title: string
   subtitle?: string
   onBack?: () => void
   onSettings?: () => void
+  onAddContact?: () => void
   showCallButtons?: boolean
   isBlindMode?: boolean
   className?: string
@@ -18,6 +19,7 @@ export function ChatHeader({
   subtitle,
   onBack,
   onSettings,
+  onAddContact,
   showCallButtons = false,
   isBlindMode = false,
   className,
@@ -102,6 +104,21 @@ export function ChatHeader({
               <Video className="h-5 w-5" aria-hidden="true" />
             </button>
           </>
+        )}
+        
+        {onAddContact && (
+          <button
+            type="button"
+            onClick={onAddContact}
+            aria-label="Add contact"
+            className={cn(
+              "flex items-center justify-center rounded-full transition-all",
+              "h-12 w-12 min-h-[48px] min-w-[48px]",
+              "hover:bg-secondary focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            )}
+          >
+            <UserPlus className="h-6 w-6" aria-hidden="true" />
+          </button>
         )}
         
         {onSettings && (

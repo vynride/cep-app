@@ -1,7 +1,7 @@
 "use client"
 
 import { cn } from "@/lib/utils"
-import { useState } from "react"
+import { useState, useEffect, useRef, useCallback } from "react"
 import { MicrophoneButton } from "./microphone-button"
 import { Send } from "lucide-react"
 
@@ -23,6 +23,53 @@ export function ChatInput({
   const [message, setMessage] = useState("")
   const [isRecording, setIsRecording] = useState(false)
   const [isListening, setIsListening] = useState(false)
+  const recognitionRef = useRef<any>(null)
+
+  // Initialize speech recognition
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const SpeechRecognition = (window as any).webkitSpeechRecognition || (window as any).SpeechRecognition
+      if (SpeechRecognition) {
+        recognitionRef.current = new SpeechRecognition()
+        recognitionRef.current.continuous = false
+        recognitionRef.current.interimResults = false
+        recognitionRef.current.lang = 'en-US'
+
+        recognitionRef.current.onstart = () => {
+          setIsRecording(true)
+          onVoiceStart?.()
+        }
+
+        recognitionRef.current.onresult = (event: any) => {
+          let transcript = ''
+          for (let i = event.resultIndex; i < event.results.length; i++) {
+            transcript += event.results[i][0].transcript
+          }
+          if (transcript) {
+            setMessage(prev => prev + (prev ? ' ' : '') + transcript)
+            onVoiceEnd?.(transcript)
+          }
+        }
+
+        recognitionRef.current.onerror = (event: any) => {
+          console.error('Speech recognition error:', event.error)
+          setIsRecording(false)
+          setIsListening(false)
+        }
+
+        recognitionRef.current.onend = () => {
+          setIsRecording(false)
+          setIsListening(false)
+        }
+      }
+    }
+
+    return () => {
+      if (recognitionRef.current && isRecording) {
+        recognitionRef.current.abort()
+      }
+    }
+  }, [onVoiceStart, onVoiceEnd, isRecording])
 
   const handleSend = () => {
     if (message.trim()) {
@@ -38,29 +85,30 @@ export function ChatInput({
     }
   }
 
-  const handleVoiceToggle = () => {
-    if (isRecording) {
-      setIsRecording(false)
-      setIsListening(true)
-      // Simulate processing
-      setTimeout(() => {
-        setIsListening(false)
-        onVoiceEnd?.("This is a sample voice message")
-      }, 1500)
-    } else {
-      setIsRecording(true)
-      onVoiceStart?.()
+  const handleVoiceToggle = useCallback(() => {
+    if (!recognitionRef.current) {
+      console.warn('Speech Recognition not supported')
+      return
     }
-  }
 
-  const handleVoiceStop = () => {
-    setIsRecording(false)
-    setIsListening(true)
-    setTimeout(() => {
-      setIsListening(false)
-      onVoiceEnd?.("Voice message recorded")
-    }, 1000)
-  }
+    if (isRecording) {
+      recognitionRef.current.stop()
+      setIsListening(true)
+      setIsRecording(false)
+    } else {
+      try {
+        recognitionRef.current.start()
+      } catch (error) {
+        console.error('Error starting speech recognition:', error)
+      }
+    }
+  }, [isRecording])
+
+  const handleVoiceStop = useCallback(() => {
+    if (recognitionRef.current && isRecording) {
+      recognitionRef.current.stop()
+    }
+  }, [isRecording])
 
   return (
     <div

@@ -3,7 +3,8 @@
 import { cn } from "@/lib/utils"
 import { ChatHeader } from "./chat-header"
 import { AccessibilityToggle } from "./accessibility-toggle"
-import { Volume2, Bell, Moon, HelpCircle, Info } from "lucide-react"
+import { Volume2, Bell, Moon, HelpCircle, Info, Users } from "lucide-react"
+import { useRouter } from "next/navigation"
 
 interface SettingsScreenProps {
   onBack: () => void
@@ -16,7 +17,20 @@ export function SettingsScreen({
   isBlindMode,
   onToggleMode,
 }: SettingsScreenProps) {
-  const settingsItems = [
+  const router = useRouter()
+
+  const settingsItems: Array<{
+    icon: any
+    label: string
+    description: string
+    onClick?: () => void
+  }> = [
+    {
+      icon: Users,
+      label: "Contacts",
+      description: "View and manage your contacts",
+      onClick: () => router.push("/contacts"),
+    },
     {
       icon: Volume2,
       label: "Audio Settings",
@@ -133,6 +147,7 @@ export function SettingsScreen({
               <button
                 key={item.label}
                 type="button"
+                onClick={() => item.onClick?.()}
                 aria-label={`${item.label}: ${item.description}`}
                 className={cn(
                   "flex w-full items-center gap-4 rounded-xl bg-card p-4 text-left transition-all",
