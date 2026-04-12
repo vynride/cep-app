@@ -1,292 +1,157 @@
 "use client"
 
-import { useState, useCallback, useEffect } from "react"
-import { useRouter } from "next/navigation"
-import { AccessibilityProvider, useAccessibility } from "@/contexts/accessibility-context"
-import { ChatListScreen } from "@/components/chat/chat-list-screen"
-import { ChatScreen } from "@/components/chat/chat-screen"
-import { SettingsScreen } from "@/components/chat/settings-screen"
-import { useSocket } from "@/hooks/use-socket"
-import type { Conversation } from "@/components/chat/chat-list-item"
-import type { Message } from "@/components/chat/chat-bubble"
+import { useAuth } from "@/lib/auth-context"
+import { AuthPage } from "@/components/auth/auth-page"
+import { ChatProvider, useChat } from "@/lib/chat-context"
+import { ChatList } from "@/components/chat/chat-list"
+import { ChatMessages } from "@/components/chat/chat-messages"
+import { ChatInput } from "@/components/chat/chat-input"
+import { ChatHeader } from "@/components/chat/chat-header"
+import { MicButton } from "@/components/chat/mic-button"
+import { VoiceFeedback } from "@/components/chat/voice-feedback"
+import { ModeToggle } from "@/components/chat/mode-toggle"
+import { AddContactDialog } from "@/components/chat/add-contact-dialog"
+import { VoiceCommandInput } from "@/components/chat/voice-command-input"
+import { Spinner } from "@/components/ui/spinner"
+import { cn } from "@/lib/utils"
 
-type Screen = "list" | "chat" | "settings"
-
-function VoiceBridgeApp() {
-  const router = useRouter()
-  const { isBlindMode, toggleMode, announceMessage } = useAccessibility()
-  const { joinConversation, leaveConversation, sendMessage, onMessageReceived } = useSocket()
-  const [isLoggedIn, setIsLoggedIn] = useState<boolean | null>(null)
-  const [currentUserId, setCurrentUserId] = useState<string | null>(null)
-  const [currentScreen, setCurrentScreen] = useState<Screen>("list")
-  const [selectedConversationId, setSelectedConversationId] = useState<string | null>(null)
-  const [conversations, setConversations] = useState<Conversation[]>([])
-  const [messages, setMessages] = useState<Record<string, Message[]>>({})
-
-  // Check authentication status and fetch conversations on mount
-  useEffect(() => {
-    const checkAuthAndFetchConversations = async () => {
-      try {
-        // Verify token with backend (cookies are sent automatically)
-        const authRes = await fetch("/api/auth/check", {
-          credentials: "include",
-        })
-
-        if (!authRes.ok) {
-          setIsLoggedIn(false)
-          router.push("/auth")
-          return
-        }
-
-        const authData = await authRes.json()
-        setIsLoggedIn(true)
-        setCurrentUserId(authData.userId)
-
-        // Fetch conversations
-        const convRes = await fetch("/api/conversations/list", {
-          credentials: "include",
-        })
-
-        if (convRes.ok) {
-          const data = await convRes.json()
-          setConversations(data.conversations || [])
-        } else {
-          console.error("Failed to fetch conversations")
-        }
-
-        // Extract user ID from auth response
-        const userRes = await fetch("/api/auth/check", {
-          credentials: "include",
-        })
-        if (userRes.ok) {
-          const userData = await userRes.json()
-          setCurrentUserId(userData.userId)
-        }
-      } catch (error) {
-        console.error("Auth check failed:", error)
-        setIsLoggedIn(false)
-        router.push("/auth")
-      }
-    }
-
-    checkAuthAndFetchConversations()
-
-    // Set up Socket.io listener for real-time conversation updates
-    const unsubscribe = onMessageReceived((receivedMessage: any) => {
-      console.log('Message received via socket on home page:', receivedMessage)
-      const convId = receivedMessage.conversationId
-      
-      // Format the received message properly
-      // Note: For home page, we don't have currentUserId readily available,
-      // so we rely on the isSent flag from the message itself or check if it's already in our sent messages
-      const formattedMessage: Message = {
-        id: receivedMessage.id,
-        content: receivedMessage.content,
-        senderName: receivedMessage.senderName || 'Unknown',
-        timestamp: receivedMessage.timestamp ? (typeof receivedMessage.timestamp === 'string' ? new Date(receivedMessage.timestamp) : receivedMessage.timestamp) : new Date(),
-        isSent: receivedMessage.isSent === true, // Only true if explicitly marked as sent
-        isRead: receivedMessage.isRead,
-      }
-      
-      setMessages((prev) => {
-        // Avoid duplicates
-        const existingMessages = prev[convId] || []
-        if (existingMessages.some((msg) => msg.id === formattedMessage.id)) {
-          return prev
-        }
-        return {
-          ...prev,
-          [convId]: [...existingMessages, formattedMessage],
-        }
-      })
-
-      // Refresh conversation list to update last message
-      const refreshConversations = async () => {
-        try {
-          const convRes = await fetch("/api/conversations/list", {
-            credentials: "include",
-          })
-          if (convRes.ok) {
-            const convData = await convRes.json()
-            setConversations(convData.conversations || [])
-          }
-        } catch (error) {
-          console.error("Failed to refresh conversations:", error)
-        }
-      }
-      refreshConversations()
-    })
-
-    return () => {
-      unsubscribe?.()
-    }
-  }, [router, onMessageReceived])
-
-  const handleSelectConversation = useCallback(async (id: string) => {
-    setSelectedConversationId(id)
-    setCurrentScreen("chat")
-    
-    // Join the conversation room for real-time updates
-    joinConversation(id)
-    
-    const conversation = conversations.find((c) => c.id === id)
-    if (conversation) {
-      announceMessage(`Opening chat with ${conversation.contactName}`)
-    }
-
-    // Fetch messages for this conversation
-    try {
-      const res = await fetch(`/api/conversations/${id}/messages`, {
-        credentials: "include",
-      })
-
-      if (res.ok) {
-        const data = await res.json()
-        
-        // Format messages for ChatBubble component
-        const formattedMessages: Message[] = (data.messages || []).map((msg: any) => ({
-          id: msg.id || msg._id,
-          content: msg.text || msg.content,
-          senderName: msg.senderName || 'Unknown',
-          timestamp: typeof msg.createdAt === 'string' ? new Date(msg.createdAt) : msg.createdAt,
-          isSent: msg.isSent || false,
-          isRead: msg.isRead,
-        }))
-
-        setMessages((prev) => ({
-          ...prev,
-          [id]: formattedMessages,
-        }))
-      }
-    } catch (error) {
-      console.error("Failed to fetch messages:", error)
-    }
-  }, [conversations, announceMessage, joinConversation])
-
-  const handleBack = useCallback(() => {
-    if (selectedConversationId) {
-      leaveConversation(selectedConversationId)
-    }
-    setCurrentScreen("list")
-    setSelectedConversationId(null)
-    announceMessage("Returned to conversation list")
-  }, [announceMessage, selectedConversationId, leaveConversation])
-
-  const handleSettings = useCallback(() => {
-    setCurrentScreen("settings")
-    announceMessage("Opened settings")
-  }, [announceMessage])
-
-  const handleAddContact = useCallback(() => {
-    router.push("/contacts/add")
-    announceMessage("Opening add contact page")
-  }, [router, announceMessage])
-
-  const handleSendMessage = useCallback(async (content: string) => {
-    if (!selectedConversationId) return
-
-    try {
-      const res = await fetch('/api/messages/send', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({
-          conversationId: selectedConversationId,
-          text: content,
-        }),
-      })
-
-      if (res.ok) {
-        const data = await res.json()
-        
-        // Add message to local state with proper formatting
-        const newMessage: Message = {
-          id: data.message.id || data.message._id,
-          content: data.message.text,
-          senderName: data.message.senderName || 'You',
-          timestamp: typeof data.message.createdAt === 'string' ? new Date(data.message.createdAt) : data.message.createdAt,
-          isSent: true,
-          isRead: false,
-        }
-
-        // Add to local messages state
-        setMessages((prev) => ({
-          ...prev,
-          [selectedConversationId]: [...(prev[selectedConversationId] || []), newMessage],
-        }))
-
-        announceMessage("Message sent")
-
-        // Emit message through Socket.io to broadcast to all clients
-        sendMessage(selectedConversationId, {
-          id: newMessage.id,
-          content: newMessage.content,
-          senderName: newMessage.senderName,
-          timestamp: newMessage.timestamp,
-          senderId: currentUserId, // Include current user ID so other clients know this was sent by this user
-          isSent: true,
-          conversationId: selectedConversationId,
-        })
-
-        // Refresh conversation list to update last message
-        const convRes = await fetch("/api/conversations/list", {
-          credentials: "include",
-        })
-        if (convRes.ok) {
-          const convData = await convRes.json()
-          setConversations(convData.conversations || [])
-        }
-      } else {
-        console.error('Failed to send message')
-      }
-    } catch (error) {
-      console.error('Error sending message:', error)
-    }
-  }, [selectedConversationId, announceMessage, sendMessage])
+function ChatApp() {
+  const { activeContactId, isBlindMode } = useChat()
 
   return (
-    <div className="h-screen w-full max-w-md mx-auto bg-background">
-      {isLoggedIn === null && (
-        <div className="flex items-center justify-center h-full">
-          <p className="text-muted-foreground">Loading...</p>
+    <div className="flex h-screen w-screen flex-col bg-background">
+      {/* App Header */}
+      <header className="flex items-center justify-between border-b border-border bg-card px-3 py-2 sm:px-4 sm:py-3 md:px-6">
+        <div className="flex items-center gap-2 sm:gap-3">
+          <div
+            className={cn(
+              "flex size-10 items-center justify-center rounded-xl bg-primary",
+              isBlindMode && "size-12"
+            )}
+            aria-hidden="true">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className={cn(
+                "size-6 text-primary-foreground",
+                isBlindMode && "size-7"
+              )}
+            >
+              <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+              <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+              <line x1="12" x2="12" y1="19" y2="22" />
+            </svg>
+          </div>
+          <h1
+            className={cn(
+              "font-bold text-foreground",
+              isBlindMode ? "text-2xl" : "text-lg sm:text-xl"
+            )}
+          >
+            VoiceBridge Chat
+          </h1>
         </div>
-      )}
+        <div className="flex items-center gap-2">
+          <ModeToggle />
+          <LogoutButton />
+        </div>
+      </header>
 
-      {isLoggedIn && currentScreen === "list" && (
-        <ChatListScreen
-          conversations={conversations}
-          onSelectConversation={handleSelectConversation}
-          onSettings={handleSettings}
-          onAddContact={handleAddContact}
-          isBlindMode={isBlindMode}
-        />
-      )}
+      {/* Main Content */}
+      <div className="flex flex-1 overflow-hidden">
+        {/* Sidebar - Chat List */}
+        <aside
+          className={cn(
+            "flex flex-col border-r border-border bg-card",
+            activeContactId ? "hidden md:flex" : "flex",
+            "w-full md:w-80 lg:w-96"
+          )}
+        >
+          <div className="flex items-center justify-between border-b border-border px-3 py-2 sm:px-4 sm:py-3">
+            <h2
+              className={cn(
+                "font-semibold text-foreground",
+                isBlindMode ? "text-xl" : "text-base sm:text-lg"
+              )}
+            >
+              Chats
+            </h2>
+            <AddContactDialog />
+          </div>
+          <div className="flex-1 overflow-hidden">
+            <ChatList />
+          </div>
+        </aside>
 
-      {isLoggedIn && currentScreen === "chat" && selectedConversationId && (
-        <ChatScreen
-          contactName={conversations.find((c) => c.id === selectedConversationId)?.contactName || "Unknown"}
-          messages={messages[selectedConversationId] || []}
-          onBack={handleBack}
-          onSendMessage={handleSendMessage}
-          isBlindMode={isBlindMode}
-        />
-      )}
+        {/* Chat Area */}
+        <main
+          className={cn(
+            "flex flex-1 flex-col",
+            !activeContactId && "hidden md:flex"
+          )}
+        >
+          <ChatHeader />
+          <ChatMessages />
+          <ChatInput />
+        </main>
+      </div>
 
-      {isLoggedIn && currentScreen === "settings" && (
-        <SettingsScreen
-          onBack={handleBack}
-          isBlindMode={isBlindMode}
-          onToggleMode={toggleMode}
-        />
-      )}
+      {/* Floating Components */}
+      <VoiceFeedback />
+      <VoiceCommandInput />
+      <MicButton />
+
+      {/* Screen Reader Instructions */}
+      <div className="sr-only" role="status" aria-live="polite">
+        <h2>Voice Commands Available</h2>
+        <ul>
+          <li>Say &quot;Open chat&quot; followed by a contact name to open a conversation</li>
+          <li>Say &quot;Send message&quot; followed by your message to send it</li>
+          <li>Say &quot;Save contact&quot; followed by a name to add a new contact</li>
+        </ul>
+      </div>
     </div>
   )
 }
 
-export default function Page() {
+function LogoutButton() {
+  const { logout } = useAuth()
+  
   return (
-    <AccessibilityProvider>
-      <VoiceBridgeApp />
-    </AccessibilityProvider>
+    <button
+      onClick={logout}
+      className="px-3 py-2 text-sm font-medium rounded-lg hover:bg-accent text-muted-foreground hover:text-foreground transition-colors"
+    >
+      Logout
+    </button>
+  )
+}
+
+export default function Page() {
+  const { user, loading } = useAuth()
+
+  if (loading) {
+    return (
+      <div className="flex h-screen items-center justify-center bg-background">
+        <div className="flex flex-col items-center gap-4">
+          <Spinner className="size-8" />
+          <p className="text-muted-foreground">Loading...</p>
+        </div>
+      </div>
+    )
+  }
+
+  if (!user) {
+    return <AuthPage />
+  }
+
+  return (
+    <ChatProvider>
+      <ChatApp />
+    </ChatProvider>
   )
 }

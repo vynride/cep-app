@@ -1,15 +1,15 @@
 import type { Metadata } from 'next'
 import { Geist, Geist_Mono } from 'next/font/google'
 import { Analytics } from '@vercel/analytics/next'
-import { AccessibilityProvider } from '@/contexts/accessibility-context'
+import { AuthProvider } from '@/lib/auth-context'
 import './globals.css'
 
 const _geist = Geist({ subsets: ["latin"] });
 const _geistMono = Geist_Mono({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: 'VoiceBridge Chat',
-  description: 'Accessible chat application optimized for visually impaired users with voice-first interaction',
+  title: 'VoiceBridge Chat - Accessible Voice-First Messaging',
+  description: 'A modern, accessible chat application supporting both visual UI and voice-first interaction for all users.',
   generator: 'v0.app',
   icons: {
     icon: [
@@ -37,10 +37,13 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className="dark">
-      <body className="font-sans antialiased min-h-screen">
-        <AccessibilityProvider>
+      <head>
+        <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5, user-scalable=yes" />
+      </head>
+      <body className="font-sans antialiased overflow-hidden">
+        <AuthProvider>
           {children}
-        </AccessibilityProvider>
+        </AuthProvider>
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
     </html>

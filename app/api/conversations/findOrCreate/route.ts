@@ -1,80 +1,97 @@
-import { NextRequest, NextResponse } from 'next/server';
-import connectDB from '@/lib/connectDB';
-import Conversation from '@/models/conversation.model';
-import { verifyToken } from '@/lib/auth';
+import { NextResponse } from "next/server";
+import mongoose from "mongoose";
+import { connectToDatabase } from "@/lib/db";
+import { findOrCreateConversation } from "@/lib/conversation-service";
+import { Conversation } from "@/lib/models";
+import { emitChatOpened } from "@/lib/socket-server";
 
-export async function POST(req: NextRequest) {
+export async function POST(request: Request) {
   try {
-    await connectDB();
+    const body = await request.json();
+    const userId = String(body?.userId ?? "");
+    const contactUserId = String(body?.contactUserId ?? "");
 
-    // Get token from cookies to verify authentication
-    const token = req.cookies.get('token')?.value;
-    if (!token) {
-      return NextResponse.json(
-        { error: 'Unauthorized' },
-        { status: 401 }
-      );
-    }
+    console.log("[findOrCreate] Request:", { userId, contactUserId });
 
-    const decoded = verifyToken(token);
-    if (!decoded) {
-      return NextResponse.json(
-        { error: 'Invalid token' },
-        { status: 401 }
-      );
-    }
-
-    const { contactUserId } = await req.json();
-    const userId = decoded.userId;
-
-    // Validate input
-    if (!contactUserId) {
-      return NextResponse.json(
-        { error: 'contactUserId is required' },
-        { status: 400 }
-      );
-    }
-
-    if (userId === contactUserId) {
-      return NextResponse.json(
-        { error: 'Cannot create conversation with yourself' },
-        { status: 400 }
-      );
-    }
-
-    // Check if conversation already exists
-    const existingConversation = await Conversation.findOne({
-      participants: { $all: [userId, contactUserId] },
-    });
-
-    if (existingConversation) {
+    if (!userId || !contactUserId) {
       return NextResponse.json(
         {
-          conversationId: existingConversation._id.toString(),
-          created: false,
+          status: "error",
+          action: "find_or_create_conversation",
+          data: { message: "userId and contactUserId are required" },
         },
-        { status: 200 }
+        { status: 400 }
       );
     }
 
-    // Create new conversation
-    const newConversation = new Conversation({
-      participants: [userId, contactUserId],
+    if (!mongoose.Types.ObjectId.isValid(userId) || !mongoose.Types.ObjectId.isValid(contactUserId)) {
+      return NextResponse.json(
+        {
+          status: "error",
+          action: "find_or_create_conversation",
+          data: { message: `Invalid userId or contactUserId` },
+        },
+        { status: 400 }
+      );
+    }
+
+    await connectToDatabase();
+    const conversation = await findOrCreateConversation(userId, contactUserId);
+
+    if (!conversation || !conversation._id) {
+      console.error("[findOrCreate] Failed to create conversation");
+      return NextResponse.json(
+        {
+          status: "error",
+          action: "find_or_create_conversation",
+          data: { message: "Failed to create or retrieve conversation" },
+        },
+        { status: 500 }
+      );
+    }
+
+    // Verify conversation was persisted
+    const verifyConv = await Conversation.findById(conversation._id);
+    if (!verifyConv) {
+      console.error("[findOrCreate] Verification failed:", { id: conversation._id.toString() });
+      return NextResponse.json(
+        {
+          status: "error",
+          action: "find_or_create_conversation",
+          data: { message: "Conversation verification failed" },
+        },
+        { status: 500 }
+      );
+    }
+
+    const conversationId = conversation._id.toString();
+    console.log("[findOrCreate] Success:", { conversationId });
+
+    // Emit socket event to notify frontend
+    emitChatOpened({ conversationId, userId: userId.toString() });
+
+    return NextResponse.json({
+      status: "success",
+      action: "find_or_create_conversation",
+      data: {
+        conversationId,
+        conversation: {
+          _id: conversationId,
+          participants: conversation.participants.map(p => p.toString()),
+          pairKey: conversation.pairKey,
+        },
+      },
     });
-
-    await newConversation.save();
-
+  } catch (error) {
+    console.error("[findOrCreate] Error:", error);
     return NextResponse.json(
       {
-        conversationId: newConversation._id.toString(),
-        created: true,
+        status: "error",
+        action: "find_or_create_conversation",
+        data: {
+          message: error instanceof Error ? error.message : "Unexpected error",
+        },
       },
-      { status: 201 }
-    );
-  } catch (error: any) {
-    console.error('Error finding or creating conversation:', error);
-    return NextResponse.json(
-      { error: 'Failed to find or create conversation' },
       { status: 500 }
     );
   }

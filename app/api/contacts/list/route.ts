@@ -1,51 +1,61 @@
-import { NextRequest, NextResponse } from 'next/server';
-import connectDB from '@/lib/connectDB';
-import Contact from '@/models/contact.model';
-import User from '@/models/user.model';
-import { verifyToken } from '@/lib/auth';
+import { NextResponse } from "next/server";
+import mongoose from "mongoose";
+import { connectToDatabase } from "@/lib/db";
+import { Contact } from "@/lib/models";
 
-export async function GET(req: NextRequest) {
+export async function GET(request: Request) {
   try {
-    await connectDB();
+    const { searchParams } = new URL(request.url);
+    const userId = String(searchParams.get("userId") ?? "");
 
-    // Get token from cookies to verify authentication
-    const token = req.cookies.get('token')?.value;
-    if (!token) {
+    if (!mongoose.Types.ObjectId.isValid(userId)) {
       return NextResponse.json(
-        { error: 'Unauthorized' },
-        { status: 401 }
+        {
+          status: "error",
+          action: "list_contacts",
+          data: { message: "Invalid userId" },
+        },
+        { status: 400 }
       );
     }
 
-    const decoded = verifyToken(token);
-    if (!decoded) {
-      return NextResponse.json(
-        { error: 'Invalid token' },
-        { status: 401 }
-      );
-    }
+    await connectToDatabase();
 
-    // Get all contacts for the user
-    const contacts = await Contact.find({ ownerId: decoded.userId })
-      .populate('contactUserId', 'name phone')
-      .sort({ createdAt: -1 });
+    const contacts = await Contact.find({ ownerId: userId })
+      .populate("contactUserId", "name phone")
+      .sort({ createdAt: -1 })
+      .lean();
 
-    const formattedContacts = contacts.map((contact) => ({
-      id: contact._id.toString(),
-      contactUserId: contact.contactUserId._id.toString(),
-      name: contact.name || (contact.contactUserId as any).name,
-      phone: (contact.contactUserId as any).phone,
-      nickname: contact.name,
-    }));
+    return NextResponse.json({
+      status: "success",
+      action: "list_contacts",
+      data: {
+        contacts: contacts
+          .map((item) => {
+            const user = item.contactUserId as { _id: mongoose.Types.ObjectId; name?: string; phone?: string };
+            if (!user?._id) return null;
+            if (!user.name && !user.phone) return null;
 
+            return {
+              _id: item._id.toString(),
+              contactUserId: user._id.toString(),
+              conversationId: item.conversationId?.toString(),
+              name: user.name ?? "Unknown",
+              phone: user.phone ?? "",
+            };
+          })
+          .filter(Boolean),
+      },
+    });
+  } catch (error) {
     return NextResponse.json(
-      { contacts: formattedContacts },
-      { status: 200 }
-    );
-  } catch (error: any) {
-    console.error('Error fetching contacts:', error);
-    return NextResponse.json(
-      { error: 'Failed to fetch contacts' },
+      {
+        status: "error",
+        action: "list_contacts",
+        data: {
+          message: error instanceof Error ? error.message : "Unexpected error",
+        },
+      },
       { status: 500 }
     );
   }
