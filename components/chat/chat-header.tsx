@@ -1,123 +1,90 @@
 "use client"
 
+import { ArrowLeft, Phone, Video } from "lucide-react"
+import { useChat } from "@/lib/chat-context"
+import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
-import { ArrowLeft, Settings, User, Phone, Video } from "lucide-react"
 
-interface ChatHeaderProps {
-  title: string
-  subtitle?: string
-  onBack?: () => void
-  onSettings?: () => void
-  showCallButtons?: boolean
-  isBlindMode?: boolean
-  className?: string
+function getInitials(name: string): string {
+  return name
+    .split(" ")
+    .map((n) => n[0])
+    .join("")
+    .toUpperCase()
+    .slice(0, 2)
 }
 
-export function ChatHeader({
-  title,
-  subtitle,
-  onBack,
-  onSettings,
-  showCallButtons = false,
-  isBlindMode = false,
-  className,
-}: ChatHeaderProps) {
-  return (
-    <header
-      className={cn(
-        "sticky top-0 z-10 flex items-center gap-3 border-b border-border bg-card px-4 py-3",
-        isBlindMode && "py-4",
-        className
-      )}
-      role="banner"
-    >
-      {/* Back button */}
-      {onBack && (
-        <button
-          type="button"
-          onClick={onBack}
-          aria-label="Go back"
-          className={cn(
-            "flex items-center justify-center rounded-full transition-all",
-            "h-12 w-12 min-h-[48px] min-w-[48px]",
-            "hover:bg-secondary focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          )}
-        >
-          <ArrowLeft className="h-6 w-6" aria-hidden="true" />
-        </button>
-      )}
+export function ChatHeader() {
+  const { activeContactId, getActiveContact, setActiveContactId, isBlindMode } =
+    useChat()
 
-      {/* Avatar for chat screen */}
-      {showCallButtons && (
-        <div
-          className={cn(
-            "flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-muted",
-            "min-h-[48px] min-w-[48px]"
-          )}
-          aria-hidden="true"
-        >
-          <User className="h-6 w-6 text-muted-foreground" />
-        </div>
-      )}
+  const activeContact = getActiveContact()
 
-      {/* Title and subtitle */}
-      <div className="min-w-0 flex-1">
+  if (!activeContactId || !activeContact) {
+    return (
+      <header className="flex items-center justify-between border-b border-border bg-card px-4 py-3">
         <h1
           className={cn(
-            "truncate font-bold text-foreground",
+            "font-semibold text-foreground",
             isBlindMode ? "text-2xl" : "text-xl"
           )}
         >
-          {title}
+          VoiceBridge Chat
         </h1>
-        {subtitle && (
-          <p className="truncate text-sm text-muted-foreground">{subtitle}</p>
-        )}
-      </div>
+      </header>
+    )
+  }
 
-      {/* Action buttons */}
+  return (
+    <header className="flex items-center gap-3 border-b border-border bg-card px-4 py-3">
+      <Button
+        variant="ghost"
+        size="icon"
+        onClick={() => setActiveContactId(null)}
+        className="shrink-0 md:hidden"
+        aria-label="Back to chat list"
+      >
+        <ArrowLeft className="size-5" />
+      </Button>
+      <Avatar className={cn("size-10 shrink-0", isBlindMode && "size-12")}>
+        <AvatarFallback className="bg-primary text-primary-foreground font-semibold">
+          {getInitials(activeContact.name)}
+        </AvatarFallback>
+      </Avatar>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <h2
+          className={cn(
+            "truncate font-semibold text-foreground",
+            isBlindMode ? "text-xl" : "text-base"
+          )}
+        >
+          {activeContact.name}
+        </h2>
+        <span
+          className={cn(
+            "text-muted-foreground",
+            isBlindMode ? "text-base" : "text-xs"
+          )}
+        >
+          Online
+        </span>
+      </div>
       <div className="flex items-center gap-1">
-        {showCallButtons && !isBlindMode && (
-          <>
-            <button
-              type="button"
-              aria-label="Voice call"
-              className={cn(
-                "flex items-center justify-center rounded-full transition-all",
-                "h-12 w-12 min-h-[48px] min-w-[48px]",
-                "hover:bg-secondary focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              )}
-            >
-              <Phone className="h-5 w-5" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              aria-label="Video call"
-              className={cn(
-                "flex items-center justify-center rounded-full transition-all",
-                "h-12 w-12 min-h-[48px] min-w-[48px]",
-                "hover:bg-secondary focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              )}
-            >
-              <Video className="h-5 w-5" aria-hidden="true" />
-            </button>
-          </>
-        )}
-        
-        {onSettings && (
-          <button
-            type="button"
-            onClick={onSettings}
-            aria-label="Settings"
-            className={cn(
-              "flex items-center justify-center rounded-full transition-all",
-              "h-12 w-12 min-h-[48px] min-w-[48px]",
-              "hover:bg-secondary focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            )}
-          >
-            <Settings className="h-6 w-6" aria-hidden="true" />
-          </button>
-        )}
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={`Voice call ${activeContact.name}`}
+        >
+          <Phone className="size-5" />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={`Video call ${activeContact.name}`}
+        >
+          <Video className="size-5" />
+        </Button>
       </div>
     </header>
   )

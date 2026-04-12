@@ -3,92 +3,91 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* VoiceBridge Chat - High Contrast Accessible Theme */
 :root {
-  --background: oklch(0.08 0 0);
-  --foreground: oklch(0.98 0 0);
-  --card: oklch(0.12 0 0);
-  --card-foreground: oklch(0.98 0 0);
-  --popover: oklch(0.12 0 0);
-  --popover-foreground: oklch(0.98 0 0);
-  --primary: oklch(0.65 0.2 145);
-  --primary-foreground: oklch(0.08 0 0);
-  --secondary: oklch(0.2 0 0);
-  --secondary-foreground: oklch(0.98 0 0);
-  --muted: oklch(0.18 0 0);
-  --muted-foreground: oklch(0.7 0 0);
-  --accent: oklch(0.55 0.15 200);
-  --accent-foreground: oklch(0.98 0 0);
-  --destructive: oklch(0.55 0.2 25);
-  --destructive-foreground: oklch(0.98 0 0);
-  --border: oklch(0.3 0 0);
-  --input: oklch(0.18 0 0);
-  --ring: oklch(0.65 0.2 145);
-  --chart-1: oklch(0.65 0.2 145);
-  --chart-2: oklch(0.55 0.15 200);
-  --chart-3: oklch(0.6 0.18 80);
-  --chart-4: oklch(0.55 0.2 25);
-  --chart-5: oklch(0.5 0.15 280);
-  --radius: 1rem;
-  --sidebar: oklch(0.1 0 0);
-  --sidebar-foreground: oklch(0.98 0 0);
-  --sidebar-primary: oklch(0.65 0.2 145);
-  --sidebar-primary-foreground: oklch(0.08 0 0);
-  --sidebar-accent: oklch(0.2 0 0);
-  --sidebar-accent-foreground: oklch(0.98 0 0);
-  --sidebar-border: oklch(0.3 0 0);
-  --sidebar-ring: oklch(0.65 0.2 145);
+  --background: oklch(0.98 0.005 240);
+  --foreground: oklch(0.15 0.02 240);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.15 0.02 240);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.15 0.02 240);
+  --primary: oklch(0.55 0.2 165);
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.96 0.01 240);
+  --secondary-foreground: oklch(0.15 0.02 240);
+  --muted: oklch(0.94 0.01 240);
+  --muted-foreground: oklch(0.45 0.02 240);
+  --accent: oklch(0.6 0.18 165);
+  --accent-foreground: oklch(1 0 0);
+  --destructive: oklch(0.55 0.22 25);
+  --destructive-foreground: oklch(1 0 0);
+  --border: oklch(0.88 0.01 240);
+  --input: oklch(0.92 0.01 240);
+  --ring: oklch(0.55 0.2 165);
+  --chart-1: oklch(0.55 0.2 165);
+  --chart-2: oklch(0.6 0.15 200);
+  --chart-3: oklch(0.5 0.12 240);
+  --chart-4: oklch(0.7 0.15 100);
+  --chart-5: oklch(0.65 0.18 50);
+  --radius: 0.75rem;
+  --sidebar: oklch(1 0 0);
+  --sidebar-foreground: oklch(0.15 0.02 240);
+  --sidebar-primary: oklch(0.55 0.2 165);
+  --sidebar-primary-foreground: oklch(1 0 0);
+  --sidebar-accent: oklch(0.96 0.01 240);
+  --sidebar-accent-foreground: oklch(0.15 0.02 240);
+  --sidebar-border: oklch(0.88 0.01 240);
+  --sidebar-ring: oklch(0.55 0.2 165);
   
-  /* VoiceBridge Custom Tokens */
-  --sent-bubble: oklch(0.65 0.2 145);
-  --sent-bubble-foreground: oklch(0.08 0 0);
-  --received-bubble: oklch(0.22 0 0);
-  --received-bubble-foreground: oklch(0.98 0 0);
-  --recording: oklch(0.55 0.2 25);
-  --success: oklch(0.65 0.2 145);
+  /* Custom chat colors */
+  --sent-bubble: oklch(0.55 0.2 165);
+  --sent-bubble-foreground: oklch(1 0 0);
+  --received-bubble: oklch(0.96 0.01 240);
+  --received-bubble-foreground: oklch(0.15 0.02 240);
+  --mic-active: oklch(0.55 0.22 25);
+  --mic-idle: oklch(0.55 0.2 165);
 }
 
 .dark {
-  --background: oklch(0.08 0 0);
-  --foreground: oklch(0.98 0 0);
-  --card: oklch(0.12 0 0);
-  --card-foreground: oklch(0.98 0 0);
-  --popover: oklch(0.12 0 0);
-  --popover-foreground: oklch(0.98 0 0);
-  --primary: oklch(0.65 0.2 145);
-  --primary-foreground: oklch(0.08 0 0);
-  --secondary: oklch(0.2 0 0);
-  --secondary-foreground: oklch(0.98 0 0);
-  --muted: oklch(0.18 0 0);
-  --muted-foreground: oklch(0.7 0 0);
-  --accent: oklch(0.55 0.15 200);
-  --accent-foreground: oklch(0.98 0 0);
-  --destructive: oklch(0.55 0.2 25);
-  --destructive-foreground: oklch(0.98 0 0);
-  --border: oklch(0.3 0 0);
-  --input: oklch(0.18 0 0);
-  --ring: oklch(0.65 0.2 145);
-  --chart-1: oklch(0.65 0.2 145);
-  --chart-2: oklch(0.55 0.15 200);
-  --chart-3: oklch(0.6 0.18 80);
-  --chart-4: oklch(0.55 0.2 25);
-  --chart-5: oklch(0.5 0.15 280);
-  --sidebar: oklch(0.1 0 0);
-  --sidebar-foreground: oklch(0.98 0 0);
-  --sidebar-primary: oklch(0.65 0.2 145);
-  --sidebar-primary-foreground: oklch(0.08 0 0);
-  --sidebar-accent: oklch(0.2 0 0);
-  --sidebar-accent-foreground: oklch(0.98 0 0);
-  --sidebar-border: oklch(0.3 0 0);
-  --sidebar-ring: oklch(0.65 0.2 145);
+  --background: oklch(0.15 0.02 240);
+  --foreground: oklch(0.95 0.01 240);
+  --card: oklch(0.2 0.02 240);
+  --card-foreground: oklch(0.95 0.01 240);
+  --popover: oklch(0.2 0.02 240);
+  --popover-foreground: oklch(0.95 0.01 240);
+  --primary: oklch(0.65 0.2 165);
+  --primary-foreground: oklch(0.1 0.02 240);
+  --secondary: oklch(0.25 0.02 240);
+  --secondary-foreground: oklch(0.95 0.01 240);
+  --muted: oklch(0.25 0.02 240);
+  --muted-foreground: oklch(0.65 0.01 240);
+  --accent: oklch(0.7 0.18 165);
+  --accent-foreground: oklch(0.1 0.02 240);
+  --destructive: oklch(0.5 0.2 25);
+  --destructive-foreground: oklch(0.95 0.01 240);
+  --border: oklch(0.3 0.02 240);
+  --input: oklch(0.25 0.02 240);
+  --ring: oklch(0.65 0.2 165);
+  --chart-1: oklch(0.65 0.2 165);
+  --chart-2: oklch(0.6 0.15 200);
+  --chart-3: oklch(0.55 0.12 240);
+  --chart-4: oklch(0.7 0.15 100);
+  --chart-5: oklch(0.65 0.18 50);
+  --sidebar: oklch(0.18 0.02 240);
+  --sidebar-foreground: oklch(0.95 0.01 240);
+  --sidebar-primary: oklch(0.65 0.2 165);
+  --sidebar-primary-foreground: oklch(0.1 0.02 240);
+  --sidebar-accent: oklch(0.25 0.02 240);
+  --sidebar-accent-foreground: oklch(0.95 0.01 240);
+  --sidebar-border: oklch(0.3 0.02 240);
+  --sidebar-ring: oklch(0.65 0.2 165);
   
-  /* VoiceBridge Custom Tokens */
-  --sent-bubble: oklch(0.65 0.2 145);
-  --sent-bubble-foreground: oklch(0.08 0 0);
-  --received-bubble: oklch(0.22 0 0);
-  --received-bubble-foreground: oklch(0.98 0 0);
-  --recording: oklch(0.55 0.2 25);
-  --success: oklch(0.65 0.2 145);
+  /* Custom chat colors */
+  --sent-bubble: oklch(0.55 0.2 165);
+  --sent-bubble-foreground: oklch(1 0 0);
+  --received-bubble: oklch(0.3 0.02 240);
+  --received-bubble-foreground: oklch(0.95 0.01 240);
+  --mic-active: oklch(0.55 0.22 25);
+  --mic-idle: oklch(0.65 0.2 165);
 }
 
 @theme inline {
@@ -134,8 +133,8 @@
   --color-sent-bubble-foreground: var(--sent-bubble-foreground);
   --color-received-bubble: var(--received-bubble);
   --color-received-bubble-foreground: var(--received-bubble-foreground);
-  --color-recording: var(--recording);
-  --color-success: var(--success);
+  --color-mic-active: var(--mic-active);
+  --color-mic-idle: var(--mic-idle);
 }
 
 @layer base {

@@ -1,211 +1,157 @@
 "use client"
 
-import { useState, useCallback } from "react"
-import { AccessibilityProvider, useAccessibility } from "@/contexts/accessibility-context"
-import { ChatListScreen } from "@/components/chat/chat-list-screen"
-import { ChatScreen } from "@/components/chat/chat-screen"
-import { SettingsScreen } from "@/components/chat/settings-screen"
-import type { Conversation } from "@/components/chat/chat-list-item"
-import type { Message } from "@/components/chat/chat-bubble"
+import { useAuth } from "@/lib/auth-context"
+import { AuthPage } from "@/components/auth/auth-page"
+import { ChatProvider, useChat } from "@/lib/chat-context"
+import { ChatList } from "@/components/chat/chat-list"
+import { ChatMessages } from "@/components/chat/chat-messages"
+import { ChatInput } from "@/components/chat/chat-input"
+import { ChatHeader } from "@/components/chat/chat-header"
+import { MicButton } from "@/components/chat/mic-button"
+import { VoiceFeedback } from "@/components/chat/voice-feedback"
+import { ModeToggle } from "@/components/chat/mode-toggle"
+import { AddContactDialog } from "@/components/chat/add-contact-dialog"
+import { VoiceCommandInput } from "@/components/chat/voice-command-input"
+import { Spinner } from "@/components/ui/spinner"
+import { cn } from "@/lib/utils"
 
-// Sample data with static timestamps to avoid hydration mismatch
-const sampleConversations: Conversation[] = [
-  {
-    id: "1",
-    contactName: "Sarah Johnson",
-    lastMessage: "That sounds great! Let me know when you arrive.",
-    timestamp: new Date("2026-04-10T12:55:00Z"),
-    unreadCount: 2,
-  },
-  {
-    id: "2",
-    contactName: "Mike Chen",
-    lastMessage: "The meeting has been rescheduled to 3 PM",
-    timestamp: new Date("2026-04-10T12:30:00Z"),
-    unreadCount: 0,
-  },
-  {
-    id: "3",
-    contactName: "Emma Wilson",
-    lastMessage: "Thanks for your help yesterday!",
-    timestamp: new Date("2026-04-10T11:00:00Z"),
-    unreadCount: 1,
-  },
-  {
-    id: "4",
-    contactName: "David Park",
-    lastMessage: "See you tomorrow at the coffee shop",
-    timestamp: new Date("2026-04-09T13:00:00Z"),
-    unreadCount: 0,
-  },
-  {
-    id: "5",
-    contactName: "Lisa Martinez",
-    lastMessage: "Happy birthday! Hope you have an amazing day!",
-    timestamp: new Date("2026-04-08T13:00:00Z"),
-    unreadCount: 0,
-  },
-]
-
-const sampleMessages: Record<string, Message[]> = {
-  "1": [
-    {
-      id: "m1",
-      content: "Hey! Are you free this weekend?",
-      timestamp: new Date("2026-04-10T12:00:00Z"),
-      isSent: false,
-      senderName: "Sarah Johnson",
-    },
-    {
-      id: "m2",
-      content: "Yes, I should be free Saturday afternoon. What did you have in mind?",
-      timestamp: new Date("2026-04-10T12:05:00Z"),
-      isSent: true,
-      isRead: true,
-    },
-    {
-      id: "m3",
-      content: "I was thinking we could grab lunch and maybe catch that new movie everyone is talking about.",
-      timestamp: new Date("2026-04-10T12:10:00Z"),
-      isSent: false,
-      senderName: "Sarah Johnson",
-    },
-    {
-      id: "m4",
-      content: "That sounds perfect! Which theater were you thinking?",
-      timestamp: new Date("2026-04-10T12:15:00Z"),
-      isSent: true,
-      isRead: true,
-    },
-    {
-      id: "m5",
-      content: "The one downtown has the best sound system. Let us meet at noon?",
-      timestamp: new Date("2026-04-10T12:50:00Z"),
-      isSent: false,
-      senderName: "Sarah Johnson",
-    },
-    {
-      id: "m6",
-      content: "That sounds great! Let me know when you arrive.",
-      timestamp: new Date("2026-04-10T12:55:00Z"),
-      isSent: false,
-      senderName: "Sarah Johnson",
-    },
-  ],
-  "2": [
-    {
-      id: "m1",
-      content: "Hi Mike, just checking about the meeting time",
-      timestamp: new Date("2026-04-10T12:00:00Z"),
-      isSent: true,
-      isRead: true,
-    },
-    {
-      id: "m2",
-      content: "The meeting has been rescheduled to 3 PM",
-      timestamp: new Date("2026-04-10T12:30:00Z"),
-      isSent: false,
-      senderName: "Mike Chen",
-    },
-  ],
-  "3": [
-    {
-      id: "m1",
-      content: "Thanks for your help yesterday!",
-      timestamp: new Date("2026-04-10T11:00:00Z"),
-      isSent: false,
-      senderName: "Emma Wilson",
-    },
-  ],
-}
-
-type Screen = "list" | "chat" | "settings"
-
-function VoiceBridgeApp() {
-  const { isBlindMode, toggleMode, announceMessage } = useAccessibility()
-  const [currentScreen, setCurrentScreen] = useState<Screen>("list")
-  const [selectedConversationId, setSelectedConversationId] = useState<string | null>(null)
-  const [messages, setMessages] = useState<Record<string, Message[]>>(sampleMessages)
-
-  const handleSelectConversation = useCallback((id: string) => {
-    setSelectedConversationId(id)
-    setCurrentScreen("chat")
-    const conversation = sampleConversations.find((c) => c.id === id)
-    if (conversation) {
-      announceMessage(`Opening chat with ${conversation.contactName}`)
-    }
-  }, [announceMessage])
-
-  const handleBack = useCallback(() => {
-    setCurrentScreen("list")
-    setSelectedConversationId(null)
-    announceMessage("Returned to conversation list")
-  }, [announceMessage])
-
-  const handleSettings = useCallback(() => {
-    setCurrentScreen("settings")
-    announceMessage("Opened settings")
-  }, [announceMessage])
-
-  const handleSendMessage = useCallback((content: string) => {
-    if (!selectedConversationId) return
-
-    const newMessage: Message = {
-      id: `new-${Date.now()}`,
-      content,
-      timestamp: new Date(),
-      isSent: true,
-      isRead: false,
-    }
-
-    setMessages((prev) => ({
-      ...prev,
-      [selectedConversationId]: [...(prev[selectedConversationId] || []), newMessage],
-    }))
-
-    announceMessage("Message sent")
-  }, [selectedConversationId, announceMessage])
-
-  const selectedConversation = sampleConversations.find(
-    (c) => c.id === selectedConversationId
-  )
+function ChatApp() {
+  const { activeContactId, isBlindMode } = useChat()
 
   return (
-    <div className="h-screen w-full max-w-md mx-auto bg-background">
-      {currentScreen === "list" && (
-        <ChatListScreen
-          conversations={sampleConversations}
-          onSelectConversation={handleSelectConversation}
-          onSettings={handleSettings}
-          isBlindMode={isBlindMode}
-        />
-      )}
+    <div className="flex h-screen w-screen flex-col bg-background">
+      {/* App Header */}
+      <header className="flex items-center justify-between border-b border-border bg-card px-3 py-2 sm:px-4 sm:py-3 md:px-6">
+        <div className="flex items-center gap-2 sm:gap-3">
+          <div
+            className={cn(
+              "flex size-10 items-center justify-center rounded-xl bg-primary",
+              isBlindMode && "size-12"
+            )}
+            aria-hidden="true">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className={cn(
+                "size-6 text-primary-foreground",
+                isBlindMode && "size-7"
+              )}
+            >
+              <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+              <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+              <line x1="12" x2="12" y1="19" y2="22" />
+            </svg>
+          </div>
+          <h1
+            className={cn(
+              "font-bold text-foreground",
+              isBlindMode ? "text-2xl" : "text-lg sm:text-xl"
+            )}
+          >
+            VoiceBridge Chat
+          </h1>
+        </div>
+        <div className="flex items-center gap-2">
+          <ModeToggle />
+          <LogoutButton />
+        </div>
+      </header>
 
-      {currentScreen === "chat" && selectedConversation && (
-        <ChatScreen
-          contactName={selectedConversation.contactName}
-          messages={messages[selectedConversationId!] || []}
-          onBack={handleBack}
-          onSendMessage={handleSendMessage}
-          isBlindMode={isBlindMode}
-        />
-      )}
+      {/* Main Content */}
+      <div className="flex flex-1 overflow-hidden">
+        {/* Sidebar - Chat List */}
+        <aside
+          className={cn(
+            "flex flex-col border-r border-border bg-card",
+            activeContactId ? "hidden md:flex" : "flex",
+            "w-full md:w-80 lg:w-96"
+          )}
+        >
+          <div className="flex items-center justify-between border-b border-border px-3 py-2 sm:px-4 sm:py-3">
+            <h2
+              className={cn(
+                "font-semibold text-foreground",
+                isBlindMode ? "text-xl" : "text-base sm:text-lg"
+              )}
+            >
+              Chats
+            </h2>
+            <AddContactDialog />
+          </div>
+          <div className="flex-1 overflow-hidden">
+            <ChatList />
+          </div>
+        </aside>
 
-      {currentScreen === "settings" && (
-        <SettingsScreen
-          onBack={handleBack}
-          isBlindMode={isBlindMode}
-          onToggleMode={toggleMode}
-        />
-      )}
+        {/* Chat Area */}
+        <main
+          className={cn(
+            "flex flex-1 flex-col",
+            !activeContactId && "hidden md:flex"
+          )}
+        >
+          <ChatHeader />
+          <ChatMessages />
+          <ChatInput />
+        </main>
+      </div>
+
+      {/* Floating Components */}
+      <VoiceFeedback />
+      <VoiceCommandInput />
+      <MicButton />
+
+      {/* Screen Reader Instructions */}
+      <div className="sr-only" role="status" aria-live="polite">
+        <h2>Voice Commands Available</h2>
+        <ul>
+          <li>Say &quot;Open chat&quot; followed by a contact name to open a conversation</li>
+          <li>Say &quot;Send message&quot; followed by your message to send it</li>
+          <li>Say &quot;Save contact&quot; followed by a name to add a new contact</li>
+        </ul>
+      </div>
     </div>
   )
 }
 
-export default function Page() {
+function LogoutButton() {
+  const { logout } = useAuth()
+  
   return (
-    <AccessibilityProvider>
-      <VoiceBridgeApp />
-    </AccessibilityProvider>
+    <button
+      onClick={logout}
+      className="px-3 py-2 text-sm font-medium rounded-lg hover:bg-accent text-muted-foreground hover:text-foreground transition-colors"
+    >
+      Logout
+    </button>
+  )
+}
+
+export default function Page() {
+  const { user, loading } = useAuth()
+
+  if (loading) {
+    return (
+      <div className="flex h-screen items-center justify-center bg-background">
+        <div className="flex flex-col items-center gap-4">
+          <Spinner className="size-8" />
+          <p className="text-muted-foreground">Loading...</p>
+        </div>
+      </div>
+    )
+  }
+
+  if (!user) {
+    return <AuthPage />
+  }
+
+  return (
+    <ChatProvider>
+      <ChatApp />
+    </ChatProvider>
   )
 }
